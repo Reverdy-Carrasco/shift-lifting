@@ -1,0 +1,25 @@
+{
+  "about": "Sonde v1 — logs the count of clips when SHIFT+LIFT is pressed (detects the Clips.cpp slite_status transition Idle→Lift). Changes no place of the firmware, needs the base. Step 1 of the shift-lifting pack: confirm the hook signal before writing the real reconstruction logic.",
+  "name": "shift-lifting",
+  "version": 1,
+  "interface": 1,
+  "build": "build_m1_shift_lifting",
+  "sources": [
+    "examples/shift-lifting/shift-lifting.cpp",
+    "examples/shift-lifting/shift-lifting_card.s"
+  ],
+  "works_with": [],
+  "serves": [],
+  "exports": [],
+  "pictures": [],
+  "card": {
+    "level": 1,
+    "frame": "shift_lifting_frame",
+    "pick": null,
+    "pictures": false
+  },
+  "marks": [],
+  "named": true,
+  "sum": true,
+  "path": null
+}

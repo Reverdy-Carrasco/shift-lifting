@@ -28,15 +28,23 @@ Point de hook identifié :
 
 **Phase 1 — Reconnaissance : complète (17 déc 2026).**
 
-Cartographie code intégrale dans [`docs/reconnaissance-2026-12-17.md`](docs/reconnaissance-2026-12-17.md) : VMAs, signatures, encodings Blackfin+ débloqués, design du hook.
+Cartographie code intégrale dans [`docs/reconnaissance-2026-12-17.md`](docs/reconnaissance-2026-12-17.md) + [`docs/call-graph-2026-12-17.md`](docs/call-graph-2026-12-17.md) + [`docs/plan-sonde-2026-12-17.md`](docs/plan-sonde-2026-12-17.md) : VMAs, signatures, encodings Blackfin+ débloqués, design du hook.
 
-**Phase 2 — Sonde** : à produire. Hook post-`slite_lift` qui log le nombre de clips capturés (sans effet comportemental, flashable, auto-vérifiable).
+**Phase 2 — Sonde v1 : sources prêtes, à builder (17 déc 2026, soir).**
 
-**Phase 3 — Patch comportemental** : design validé par la sonde, implémentation en payload FILL→DATA à VMA `0x8491c7d4`.
+Sonde version **pack open-field** dans [`examples/shift-lifting/`](examples/shift-lifting/) — zéro modif firmware, cohabite avec tous les autres packs. Procédure build Bootcamp dans [`examples/shift-lifting/README.md`](examples/shift-lifting/README.md).
+
+**Phase 3 — Pack comportemental** : design validé par la sonde, soit via `op1f_log` depuis une frame callback (suffit si polling à 60 Hz capte bien la transition), soit via une place firmware (`CALL` kind 2 au site `0x8c0c305e`) si on veut capture synchrone + reconstruction au drop.
+
+## Note sur `tools/build_sonde.py` (sonde-LDR, obsolète)
+
+Le script `tools/build_sonde.py` produit un `os.ldr` patché (sonde intégrée directement au firmware stock). **À NE PAS flasher sur un Field avec open-field installé** — il écraserait la configuration open-field (le loader patché, base.pack, master mod, save mod, etc.) et laisserait seulement la sonde + firmware stock. Conservé pour référence historique (le reverse engineering valide) ; pour l'usage réel, utiliser la version pack dans `examples/`.
 
 ## Outils
 
 - `tools/ldrmem.py` — parser LDR Blackfin+ maison (format XOR=0, FILL/DATA/FINAL bits) → image mémoire sparse + mapping VMA↔file offset.
 - `tools/dis.py` — mini-désassembleur Blackfin+ ciblé : LDP32 Rx (prefix D8/D9) et Px (prefix DA/DB), CALL abs32 (prefix 0x00de), LINK/UNLINK/RTS, LDI short imm7, JUMP.L/CALL pcrel. Suffisant pour chasser les callers d'adresses connues sans objdump complet.
+- `tools/hunt.py` — chasse callers LDP32 par string / VMA / zone.
+- `tools/build_sonde.py` — [OBSOLÈTE, cf. note ci-dessus] construction d'une sonde en patch LDR direct.
 
 Pas de binaire firmware dans le repo (`.gitignore`) — travailler avec son propre `os.ldr` stock SHA `d134eb1ac7ad88e8370d988329cd5d7419f016005b1d269034f9cf7166fad0ec`.
