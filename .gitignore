@@ -2,7 +2,6 @@
 *.ldr
 *.bin
 *.tfw
-*.pack
 
 # Reverse workspace artifacts
 strings.txt
@@ -10,7 +9,6 @@ objdump
 __pycache__/
 *.pyc
 
-# Build outputs
+# Build intermediates
 build/
-out/
 *.o
