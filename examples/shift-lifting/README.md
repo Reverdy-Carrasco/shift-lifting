@@ -45,11 +45,10 @@ Copier `out/shift-lifting.pack` dans `user/pk/` (COM → MTP), puis redémarrer.
 
 - DROP sur un enregistrement existant efface la piste sur toute la longueur de la section (comportement natif de `do_drop`).
 - Les clips droppés avec une version antérieure à la 26 restent en blocs pleins.
-- Le report d'un CREATE dans `tape.json` (plusieurs clips sur une même piste) n'est pas encore vérifié sur device.
 
 ## Historique
 
-- **27** (20 déc 2026) : code et logs nettoyés, aucun changement de comportement.
+- **27** (20 déc 2026) : code et logs nettoyés. Validé sur device, y compris plusieurs clips sur une même piste (CREATE) et rechargement de cassette.
 - **26** (20 déc 2026) : persistance dans `tape.json`, validée après changement d'opération cassette et redémarrage.
 - **22** (18 déc 2026) : `loop_in` réel (`0x84c62220`), positionnement exact.
 - **13–21** (18 déc 2026) : édition en ligne, multi-clips par piste, multi-paste, garde par touches (niveau 2), silences de début.

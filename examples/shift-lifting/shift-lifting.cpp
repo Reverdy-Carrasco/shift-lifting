@@ -30,8 +30,6 @@
 //     longueur de la section (comportement firmware natif de do_drop).
 //   - Les clips droppés avant la persistance (version 26 du pack) restent
 //     en blocs pleins.
-//   - Report d'un CREATE dans tape.json (plusieurs clips sur une piste) pas
-//     encore vérifié sur device.
 
 #include "build_m1_card.h"
 

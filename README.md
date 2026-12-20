@@ -34,7 +34,8 @@ Result: you can't use LIFT/DROP as a faithful "section copy-paste".
 ## State
 
 **Pack version 27** (20 Dec 2026). Persistence in `tape.json` validated on
-hardware: structure intact after another tape edit and after a reboot.
+hardware: structure intact after another tape edit, a tape switch and a
+reboot, including tracks with several clips in the section.
 
 Earlier, validated on hardware with sections up to 5 clips across 2 tracks,
 multiple pastes at different playhead positions, preserved gaps and
@@ -43,8 +44,6 @@ leading-silence (the `silence_prefix` between LOOP-IN and the first clip).
 Known limitations:
 
 - Clips dropped with a pack version before 26 stay as full-section blocks.
-- Writing a CREATE (several clips on one track) into `tape.json` is not yet
-  verified on hardware.
 - A DROP onto a section that contains a standalone recording
 (no clip) still erases that audio over the full length of the section — this
 is stock firmware behaviour for `do_drop`. Fixing it requires a firmware
