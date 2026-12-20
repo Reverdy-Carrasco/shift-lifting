@@ -1,6 +1,6 @@
 {
   "name": "shift-lifting",
-  "version": 22,
+  "version": 27,
   "interface": 1,
   "build": "build_m2_shift_lifting",
   "sources": [

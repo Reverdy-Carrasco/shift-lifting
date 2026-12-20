@@ -1,70 +1,56 @@
-# shift-lifting — pack open-field (sonde v1)
+# shift-lifting — pack open-field
 
-Pack niveau 1, **zéro modif firmware** — compatible open-field 0.25+, cohabite avec tous les autres packs (master mod, save mod, fx train, etc.). Supprimer `user/pk/shift-lifting.pack` suffit à désinstaller.
+Pack pour OP-1 Field (OS 1.7.3, open-field 0.54), niveau 2, **aucune modification du firmware**.
 
-## Ce que fait la sonde v1
+**SHIFT+LIFT** garde la structure des clips de la section LOOP : positions relatives, gaps, silences de début et de fin. **DROP** la restitue à l'identique où que soit la tête, autant de fois que voulu.
 
-Polling à ~60 Hz de la variable `s_slite_status` (0x8401ebe0, byte, globale de Clips.cpp). À la 1ère frame où elle devient CSSLift (= 1), log :
+La structure est écrite dans `tape.json`. Elle survit au changement de cassette et au redémarrage, et reste en place si le pack est retiré : seuls les champs standard `start`/`stop` des clips sont modifiés, sans section propre au pack.
+
+## Utilisation
+
+1. Placer LOOP-IN / LOOP-OUT autour de la section.
+2. **SHIFT+LIFT** : la section est liftée avec sa structure.
+3. Déplacer la tête, **DROP** : la section est posée avec les clips aux bonnes positions. On peut redropper ailleurs.
+
+SHIFT+DROP (fusion native des pistes en un seul clip) n'est pas modifié.
+
+## Fonctionnement
+
+- **Détection** : à chaque frame, comparaison de la bitmap `m_has_clip` de l'objet Clips (`*0x8401ebe4`, qui est l'enregistrement d'undo live de la cassette). Bits disparus = clips liftés, bits apparus = clips droppés.
+- **Touches** (`shift-lifting-input.cpp`) : SHIFT+LIFT (key 10) arme la capture ; DROP (key 11) arme la réécriture.
+- **Position** : `loop_in` firmware (`*0x84c62220`) capturé au lift, pour un calage exact des silences de début.
+- **Au drop** : le firmware pose un bloc pleine-section par piste ; le pack le réécrit aux bornes d'origine (EDIT) et clone les clips suivants de la même piste (CREATE, fades conservés).
+- **Persistance** : `tape.json` est écrit depuis un document JSON en mémoire que le firmware remplit avec les arguments de `do_drop`, pas depuis la RAM des clips. 2 s après le dernier edit, le pack reporte les bornes RAM dans la liste `clips` de ce document (lib JSON du firmware, comme le base d'open-field), puis demande la sauvegarde cassette.
+
+## Logs
+
+Dans `logs/log_*.txt`, préfixe `shift-lifting[1]` :
+
+- `LIFT-SESSION … SHIFT` puis `LOOP_IN=…` et `-> STASH armed` : capture réussie.
+- `EDIT slot … (rel …)` / `CREATE slot …` : clips réécrits au drop.
+- `DOC : N fixed, M added, K skipped` puis `SAVE asked` : report dans `tape.json`.
+
+## Build
+
+Depuis la racine de `green-field` :
 
 ```
-I shift-lifting[1]: shift-lifting: slite_lift fired, instance has N clips (lift #M since boot)
+python3 -I tools/pack_build.py card --recipe examples/shift-lifting/recipe.json --out examples/shift-lifting/shift-lifting_card.s
+python3 -I tools/pack_build.py build3 --recipe examples/shift-lifting/recipe.json --profile profiles/op1f-1.7.3.json --out out/shift-lifting.pack
 ```
 
-Où `N` = nombre total de clips présents dans `s_clips_instance` (lus via le bitmap `m_has_clip` à `instance + 0x3800`, popcount sur 512 bits). `M` = compteur de transitions Idle→Lift depuis boot.
+Copier `out/shift-lifting.pack` dans `user/pk/` (COM → MTP), puis redémarrer.
 
-C'est la validation que notre identification `s_slite_status @ 0x8401ebe0` + enum `CSSLift = 1` est correcte en runtime. Si la ligne apparaît dans `/logs/log_*.txt` au bon moment (= juste après un SHIFT+LIFT), la reconnaissance firmware est confirmée et on peut passer à la v2 (capture structurée + reconstruction au drop).
+## Limites connues
 
-## Build sur Bootcamp Windows (pattern save mod / master mod)
+- DROP sur un enregistrement existant efface la piste sur toute la longueur de la section (comportement natif de `do_drop`).
+- Les clips droppés avec une version antérieure à la 26 restent en blocs pleins.
+- Le report d'un CREATE dans `tape.json` (plusieurs clips sur une même piste) n'est pas encore vérifié sur device.
 
-Dans un clone fresh de LaP0573/open-field 0.25+ :
+## Historique
 
-```powershell
-cd C:\openfield-0.25\open-field
-# si pas déjà fait :
-git clone https://github.com/etcetc000/open-xy.git
-python open-xy/sdk.py toolchain fetch
-
-# copier les sources de notre pack
-mkdir examples\shift-lifting
-copy <chemin>\recipe.json         examples\shift-lifting\
-copy <chemin>\shift-lifting.cpp   examples\shift-lifting\
-
-# générer le card (frame stub)
-python -I tools/pack_build.py card --recipe examples/shift-lifting/recipe.json --out examples/shift-lifting/shift-lifting_card.s
-
-# builder
-del out\shift-lifting.pack 2>NUL
-python -I tools/pack_build.py build3 --recipe examples/shift-lifting/recipe.json --profile profiles/op1f-1.7.3.json --out out/shift-lifting.pack
-
-# vérifier
-python -I tools/pack_build.py check --pack out/shift-lifting.pack
-```
-
-Check attendu : `format 3`, `name shift-lifting`, `version 1`, `interface 1`, `0 stock changes`, card niveau 1 avec frame `shift_lifting_frame`, wants `op1f_level_1 + op1f_log + op1f_frame_1`.
-
-## Install sur le Field
-
-- Field en mode MTP (Shift+COM → T4)
-- Copier `shift-lifting.pack` dans `user/pk/`
-- Reboot
-- Vérifier au boot : `I pack_loader: loaded shift-lifting`
-
-## Test
-
-1. Charger une cassette avec clips audio
-2. Appuyer **SHIFT + LIFT**
-3. Via MTP, lire `/logs/log_*.txt` (fichier le plus récent)
-4. Chercher la ligne `shift-lifting: slite_lift fired, instance has N clips`
-
-Si la ligne apparaît avec un `N > 0` cohérent avec le nombre de clips visibles à l'écran : **sonde validée**. On passe à la v2 (capture structure + reconstruction clip-par-clip au drop).
-
-## Désinstallation
-
-Supprimer `user/pk/shift-lifting.pack`. Reboot. C'est tout.
-
-## Risques
-
-- **Thread d'affichage** : le code tourne 60 fois par seconde. La popcount sur 32 u16 (boucle unrollée par Brian Kernighan) prend ~1 µs, négligeable.
-- **Lecture de `s_clips_instance`** : atomic read d'un pointeur 32-bit aligné, pas de race.
-- **Lecture du bitmap `m_has_clip`** : non-atomic, mais une lecture incorrecte ne donnera qu'un count erroné d'une frame (prochaine frame corrigée).
-- Aucune écriture mémoire, aucun patch firmware, aucun side-effect persistant.
+- **27** (20 déc 2026) : code et logs nettoyés, aucun changement de comportement.
+- **26** (20 déc 2026) : persistance dans `tape.json`, validée après changement d'opération cassette et redémarrage.
+- **22** (18 déc 2026) : `loop_in` réel (`0x84c62220`), positionnement exact.
+- **13–21** (18 déc 2026) : édition en ligne, multi-clips par piste, multi-paste, garde par touches (niveau 2), silences de début.
+- **1–12** (17–18 déc 2026) : reconnaissance firmware, sonde, détection par bitmap.

@@ -27,16 +27,25 @@ Result: you can't use LIFT/DROP as a faithful "section copy-paste".
   audio that wasn't part of a clip in the source section.
 - Multi-paste: one SHIFT+LIFT, several DROPs — the structure is restored at
   every paste.
+- Persistence: the restored structure is written to the tape's `tape.json`,
+  so it survives a tape switch and a reboot, and stays in place if the pack
+  is removed (only the standard `start`/`stop` fields of the clips change).
 
 ## State
 
-**Stable** as of 18 Dec 2026 (v19 snapshot).
+**Pack version 27** (20 Dec 2026). Persistence in `tape.json` validated on
+hardware: structure intact after another tape edit and after a reboot.
 
-Validated on hardware with sections up to 5 clips across 2 tracks,
+Earlier, validated on hardware with sections up to 5 clips across 2 tracks,
 multiple pastes at different playhead positions, preserved gaps and
 leading-silence (the `silence_prefix` between LOOP-IN and the first clip).
 
-Known limitation: a DROP onto a section that contains a standalone recording
+Known limitations:
+
+- Clips dropped with a pack version before 26 stay as full-section blocks.
+- Writing a CREATE (several clips on one track) into `tape.json` is not yet
+  verified on hardware.
+- A DROP onto a section that contains a standalone recording
 (no clip) still erases that audio over the full length of the section — this
 is stock firmware behaviour for `do_drop`. Fixing it requires a firmware
 patch hook on `do_drop` to only paste over the clip zones, which is out of
@@ -65,6 +74,13 @@ and the input dispatch.
   position, and clones extra clips for tracks that held several clips. The
   original fades and volume metadata are preserved (the full 28-byte struct
   is copied, only the bounds are overridden).
+- Persistence: the firmware writes `tape.json` from an in-memory JSON
+  document that it fills with the `do_drop` arguments, not from the clip RAM
+  (the clip object at `*0x8401ebe4` is the tape's live undo record). Two
+  seconds after the last edit, the pack copies the RAM bounds into the
+  document's `clips` list with the firmware's own JSON library (the same
+  calls open-field's base uses for its tape values), sets it back under the
+  document's lock, then asks the firmware to save the tape.
 
 ## Build
 
